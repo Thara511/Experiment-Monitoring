@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% block title %}{{ exp.client }} — {{ exp.name }}{% endblock %}
+
+{% block content %}
+<div x-data="{ tab: '{{ active_tab }}' }">
+
+  <!-- Header -->
+  <div class="flex items-start justify-between mb-6">
+    <div>
+      <a href="/" class="text-sm text-slate-500 hover:text-slate-800">← Dashboard</a>
+      <div class="mt-2">
+        <span class="text-xs font-semibold text-indigo-600 uppercase tracking-wide">{{ exp.client }}</span>
+        <h1 class="text-2xl font-bold text-slate-900 mt-0.5">{{ exp.name }}</h1>
+        <p class="text-sm text-slate-500 mt-1">Created {{ exp.created_at[:10] }}</p>
+      </div>
+    </div>
+    <div class="flex gap-2 mt-6">
+      <button @click="tab = 'edit'"
+              class="text-sm border border-slate-300 hover:border-slate-400 text-slate-600 px-3 py-1.5 rounded-lg transition-colors">
+        Edit
+      </button>
+      <form method="post" action="/experiments/{{ exp.id }}/delete"
+            onsubmit="return confirm('Delete this experiment and all its records?')">
+        <button type="submit"
+                class="text-sm border border-red-200 hover:border-red-400 text-red-500 hover:text-red-700 px-3 py-1.5 rounded-lg transition-colors">
+          Delete
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="border-b border-slate-200 mb-6">
+    <div class="flex gap-1">
+      {% for t, label in [('overview','Overview'), ('input','Input Data'), ('spend','Spend Data'), ('compare','Compare')] %}
+      <button @click="tab = '{{ t }}'"
+              :class="tab === '{{ t }}' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-slate-500 hover:text-slate-800'"
+              class="px-4 py-2.5 text-sm font-medium transition-colors">
+        {{ label }}
+        {% if t == 'input' and input_uploads %}<span class="ml-1.5 text-xs bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">{{ input_uploads|length }}</span>{% endif %}
+        {% if t == 'spend' and spend_uploads %}<span class="ml-1.5 text-xs bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">{{ spend_uploads|length }}</span>{% endif %}
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- ── Overview tab ──────────────────────────────────────────────────── -->
+  <div x-show="tab === 'overview'" x-cloak>
+    {% if exp.description %}
+    <p class="text-slate-600 mb-6">{{ exp.description }}</p>
+    {% endif %}
+
+    <div class="bg-white rounded-xl border border-slate-200 p-6">
+      <h2 class="text-sm font-semibold text-slate-700 mb-4">Design Values</h2>
+      {% if exp.design_values %}
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-slate-100">
+            <th class="text-left font-medium text-slate-500 pb-2 w-1/2">Parameter</th>
+            <th class="text-left font-medium text-slate-500 pb-2 w-1/2">Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for k, v in exp.design_values.items() %}
+          <tr class="border-b border-slate-50">
+            <td class="py-2 font-medium text-slate-700">{{ k }}</td>
+            <td class="py-2 text-slate-600">{{ v }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="text-slate-400 text-sm">No design values set. Click Edit to add them.</p>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-3 gap-4 mt-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-2xl font-bold text-indigo-600">{{ input_uploads|length }}</div>
+        <div class="text-sm text-slate-500 mt-1">Input uploads</div>
+        {% if input_uploads %}
+        <div class="text-xs text-slate-400 mt-1">Latest: {{ input_uploads[0].uploaded_at[:10] }}</div>
+        {% endif %}
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-2xl font-bold text-indigo-600">{{ spend_uploads|length }}</div>
+        <div class="text-sm text-slate-500 mt-1">Spend uploads</div>
+        {% if spend_uploads %}
+        <div class="text-xs text-slate-400 mt-1">Latest: {{ spend_uploads[0].uploaded_at[:10] }}</div>
+        {% endif %}
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="text-2xl font-bold text-indigo-600">{{ (input_uploads + spend_uploads)|length }}</div>
+        <div class="text-sm text-slate-500 mt-1">Total uploads</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Edit tab ──────────────────────────────────────────────────────── -->
+  <div x-show="tab === 'edit'" x-cloak
+       x-data="{ rows: {{ exp.design_values.items()|list|tojson }} }">
+    <form method="post" action="/experiments/{{ exp.id }}/update">
+      <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-5 max-w-2xl">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Client</label>
+          <input name="client" value="{{ exp.client }}" required
+                 class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Experiment Name</label>
+          <input name="name" value="{{ exp.name }}" required
+                 class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+          <textarea name="description" rows="3"
+                    class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">{{ exp.description or '' }}</textarea>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-sm font-medium text-slate-700">Design Values</label>
+            <button type="button" @click="rows.push(['', ''])"
+                    class="text-xs text-indigo-600 hover:text-indigo-800">+ Add row</button>
+          </div>
+          <div class="space-y-2">
+            <div class="grid grid-cols-2 gap-2 text-xs font-medium text-slate-500 px-1">
+              <span>Parameter</span><span>Value</span>
+            </div>
+            <template x-for="(row, i) in rows" :key="i">
+              <div class="grid grid-cols-2 gap-2">
+                <input name="design_keys" :value="row[0]" placeholder="Parameter"
+                       class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div class="flex gap-2">
+                  <input name="design_vals" :value="row[1]" placeholder="Value"
+                         class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button type="button" @click="rows.splice(i,1)"
+                          class="text-slate-400 hover:text-red-500 px-1">✕</button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-4">
+        <button type="submit"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors">
+          Save Changes
+        </button>
+        <button type="button" @click="tab = 'overview'"
+                class="text-sm text-slate-500 hover:text-slate-800 px-4 py-2.5">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ── Input / Spend Data tabs ───────────────────────────────────────── -->
+  {% for dtype, uploads in [('input', input_uploads), ('spend', spend_uploads)] %}
+  <div x-show="tab === '{{ dtype }}'" x-cloak
+       x-data="{ selectedUpload: null }">
+
+    <!-- Upload form -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 mb-5">
+      <h2 class="text-sm font-semibold text-slate-700 mb-4">
+        Upload {{ 'Input' if dtype == 'input' else 'Spend' }} File
+      </h2>
+      <form method="post" action="/experiments/{{ exp.id }}/upload" enctype="multipart/form-data"
+            class="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="data_type" value="{{ dtype }}" />
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">File (CSV / Excel)</label>
+          <input type="file" name="file" accept=".csv,.xlsx,.xls" required
+                 class="text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Date column (optional override)</label>
+          <input name="date_col_override" placeholder="auto-detect"
+                 class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-44 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button type="submit"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+          Upload
+        </button>
+      </form>
+    </div>
+
+    <!-- Upload list -->
+    {% if uploads %}
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-5">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+          <tr>
+            <th class="text-left font-medium text-slate-500 px-4 py-3">File</th>
+            <th class="text-left font-medium text-slate-500 px-4 py-3">Rows</th>
+            <th class="text-left font-medium text-slate-500 px-4 py-3">Columns</th>
+            <th class="text-left font-medium text-slate-500 px-4 py-3">Date Range</th>
+            <th class="text-left font-medium text-slate-500 px-4 py-3">Uploaded</th>
+            <th class="px-4 py-3"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for u in uploads %}
+          <tr class="hover:bg-slate-50 cursor-pointer transition-colors"
+              :class="selectedUpload === {{ u.id }} ? 'bg-indigo-50 hover:bg-indigo-50' : ''"
+              @click="selectedUpload = (selectedUpload === {{ u.id }} ? null : {{ u.id }})"
+              hx-get="/experiments/{{ exp.id }}/eda/{{ u.id }}"
+              hx-target="#eda-container-{{ dtype }}"
+              hx-swap="innerHTML"
+              hx-trigger="click[selectedUpload !== {{ u.id }} || selectedUpload === null]">
+            <td class="px-4 py-3 font-medium text-slate-800">
+              <span class="flex items-center gap-2">
+                📄 {{ u.filename }}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-slate-600">{{ "{:,}".format(u.row_count or 0) }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ u.col_count or 0 }}</td>
+            <td class="px-4 py-3 text-slate-600">
+              {% if u.date_min %}{{ u.date_min }} → {{ u.date_max }}{% else %}—{% endif %}
+            </td>
+            <td class="px-4 py-3 text-slate-500">{{ u.uploaded_at[:16] }}</td>
+            <td class="px-4 py-3">
+              <form method="post" action="/experiments/{{ exp.id }}/uploads/{{ u.id }}/delete"
+                    onsubmit="event.stopPropagation(); return confirm('Delete this upload?')">
+                <button type="submit" class="text-slate-400 hover:text-red-500 transition-colors"
+                        @click.stop>✕</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- EDA area -->
+    <div id="eda-container-{{ dtype }}" class="min-h-8">
+      <div class="htmx-indicator flex items-center gap-2 text-slate-400 text-sm">
+        <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        </svg>
+        Loading analysis…
+      </div>
+    </div>
+
+    {% else %}
+    <div class="text-center py-12 text-slate-400 bg-white rounded-xl border border-slate-200">
+      <p class="text-sm">No {{ dtype }} files uploaded yet.</p>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  <!-- ── Compare tab ───────────────────────────────────────────────────── -->
+  <div x-show="tab === 'compare'" x-cloak
+       x-data="{ dtype: 'input', baseId: '', newId: '', dateCol: '' }">
+
+    <div class="bg-white rounded-xl border border-slate-200 p-6 mb-5">
+      <h2 class="text-sm font-semibold text-slate-700 mb-4">Configure Comparison</h2>
+      <div class="flex flex-wrap items-end gap-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Data Type</label>
+          <select x-model="dtype" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="input">Input Data</option>
+            <option value="spend">Spend Data</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Baseline (older)</label>
+          <select x-model="baseId" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-xs">
+            <option value="">Select upload…</option>
+            {% for u in (input_uploads + spend_uploads) %}
+            <option value="{{ u.id }}" x-show="dtype === '{{ u.data_type }}'">
+              {{ u.filename }} ({{ u.uploaded_at[:10] }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">New Upload</label>
+          <select x-model="newId" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-xs">
+            <option value="">Select upload…</option>
+            {% for u in (input_uploads + spend_uploads) %}
+            <option value="{{ u.id }}" x-show="dtype === '{{ u.data_type }}'">
+              {{ u.filename }} ({{ u.uploaded_at[:10] }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Date column (optional)</label>
+          <input x-model="dateCol" placeholder="auto-detect"
+                 class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-36 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button
+          :hx-get="'/experiments/{{ exp.id }}/compare?base_id=' + baseId + '&new_id=' + newId + '&date_col=' + dateCol"
+          hx-target="#compare-results"
+          hx-swap="innerHTML"
+          hx-indicator="#compare-spinner"
+          class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+          :disabled="!baseId || !newId || baseId === newId">
+          Run Comparison
+        </button>
+        <span id="compare-spinner" class="htmx-indicator flex items-center gap-1 text-slate-400 text-sm">
+          <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+        </span>
+      </div>
+    </div>
+
+    <div id="compare-results" class="space-y-5">
+      <p class="text-slate-400 text-sm">Select two uploads and click Run Comparison.</p>
+    </div>
+  </div>
+
+</div><!-- end x-data tab wrapper -->
+{% endblock %}

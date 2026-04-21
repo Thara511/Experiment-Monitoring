@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}New Experiment{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl" x-data="experimentForm()">
+  <a href="/" class="text-sm text-slate-500 hover:text-slate-800">← Dashboard</a>
+  <h1 class="text-2xl font-bold text-slate-900 mt-4 mb-8">New Experiment</h1>
+
+  <!-- JSON Import -->
+  <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-5 mb-6">
+    <button type="button" @click="showJson = !showJson"
+            class="flex items-center justify-between w-full text-sm font-semibold text-indigo-700">
+      <span>⚡ Import from JSON (auto-fill form)</span>
+      <span x-text="showJson ? '▲' : '▼'" class="text-indigo-400 text-xs"></span>
+    </button>
+
+    <div x-show="showJson" x-cloak class="mt-4 space-y-3">
+      <textarea x-model="jsonInput" rows="6" placeholder='Paste the experiment JSON here…'
+                @input="parseJson()"
+                class="w-full border border-indigo-300 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"></textarea>
+      <div x-show="jsonError" class="text-red-600 text-xs" x-text="jsonError"></div>
+      <div x-show="jsonParsed" class="text-green-600 text-xs font-medium">
+        ✓ Fields populated from JSON — review and adjust below before saving.
+      </div>
+    </div>
+  </div>
+
+  <!-- Main form -->
+  <form method="post" action="/experiments">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Client <span class="text-red-500">*</span></label>
+        <input name="client" x-model="client" required placeholder="e.g. GoodR"
+               class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Experiment Name <span class="text-red-500">*</span></label>
+        <input name="name" x-model="name" required placeholder="e.g. GoodR - Multicell Exp - HOLDOUT"
+               class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+        <textarea name="description" x-model="description" rows="2"
+                  placeholder="Optional notes about this experiment"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+      </div>
+
+      <!-- Design Values -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-sm font-medium text-slate-700">Design Values</label>
+          <button type="button" @click="rows.push({ k: '', v: '' })"
+                  class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">+ Add row</button>
+        </div>
+        <div class="space-y-2">
+          <div class="grid grid-cols-2 gap-2 text-xs font-medium text-slate-500 px-1">
+            <span>Parameter</span><span>Value</span>
+          </div>
+          <template x-for="(row, i) in rows" :key="i">
+            <div class="grid grid-cols-2 gap-2 items-center">
+              <input name="design_keys" x-model="row.k"
+                     :placeholder="i === 0 ? 'e.g. Outcome KPI' : 'Parameter'"
+                     class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <div class="flex gap-2">
+                <input name="design_vals" x-model="row.v"
+                       :placeholder="i === 0 ? 'e.g. REVENUE' : 'Value'"
+                       class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button type="button" @click="rows.splice(i, 1)"
+                        class="text-slate-400 hover:text-red-500 px-1 shrink-0">✕</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex gap-3 mt-6">
+      <button type="submit"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors">
+        Create Experiment
+      </button>
+      <a href="/" class="text-sm text-slate-500 hover:text-slate-800 px-4 py-2.5">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+function experimentForm() {
+  return {
+    showJson: false,
+    jsonInput: '',
+    jsonError: '',
+    jsonParsed: false,
+    client: '',
+    name: '',
+    description: '',
+    rows: [{ k: '', v: '' }, { k: '', v: '' }, { k: '', v: '' }],
+
+    parseJson() {
+      this.jsonError = '';
+      this.jsonParsed = false;
+      if (!this.jsonInput.trim()) return;
+
+      try {
+        const parsed = JSON.parse(this.jsonInput);
+        const d = parsed.data || parsed;
+
+        // Experiment name
+        this.name = d.experimentName || d.experimentDisplayName || '';
+
+        // Client: first segment before ' - '
+        const parts = this.name.split(' - ');
+        this.client = parts[0] || '';
+
+        // Description
+        const status = d.testStatus ? `Status: ${d.testStatus}` : '';
+        const type   = d.experimentType ? `Type: ${d.experimentType}` : '';
+        this.description = [type, status].filter(Boolean).join('  ·  ');
+
+        // Helper to convert unix ms → YYYY-MM-DD
+        const toDate = ms => ms ? new Date(ms).toISOString().split('T')[0] : null;
+
+        // Helper to build array string (skip nulls)
+        const arr = v => Array.isArray(v) ? v.filter(x => x !== null).join(', ') : null;
+
+        const candidates = [
+          ['Experiment Type',      d.experimentType],
+          ['Outcome KPI',          d.outcomeKpi],
+          ['Secondary KPI',        arr(d.secondaryKpi)],
+          ['Test Status',          d.testStatus],
+          ['Platforms',            arr(d.platforms) || arr(d.platform)],
+          ['Start Date',           toDate(d.startDate)],
+          ['End Date',             toDate(d.endDate)],
+          ['Input Start Date',     d.inputStartDate],
+          ['Input End Date',       d.inputEndDate],
+          ['Alpha',                d.alpha],
+          ['Selection Type',       d.selectionType],
+          ['Geo Split Level',      d.geoSplitLevel],
+          ['Date Field',           d.geoLiftSchema?.dateField],
+          ['Metric Field',         d.geoLiftSchema?.metricField],
+          ['Location Field',       d.geoLiftSchema?.locationField],
+          ['Treatment Durations',  arr(d.treatmentDurations)],
+          ['Num Geo Experiments',  arr(d.numberGeoExperiments)],
+          ['Lookback Window',      d.lookbackWindow],
+          ['Enable Fixed Effect',  d.enableFixedEffect != null ? String(d.enableFixedEffect) : null],
+          ['Model',                (d.model && d.model !== 'NONE') ? d.model : null],
+          ['Significance',         d.significance != null ? String(d.significance) : null],
+          ['Statistical Result',   d.statisticalResult != null ? String(d.statisticalResult) : null],
+          ['Input File',           d.inputFileName],
+          ['Data Source',          d.dataSourceType],
+          ['Experiment ID',        d.experimentId ? String(d.experimentId) : null],
+        ];
+
+        this.rows = candidates
+          .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '' && String(v) !== 'null' && String(v) !== 'undefined')
+          .map(([k, v]) => ({ k, v: String(v) }));
+
+        if (this.rows.length === 0) this.rows = [{ k: '', v: '' }];
+        this.jsonParsed = true;
+      } catch (e) {
+        this.jsonError = 'Invalid JSON: ' + e.message;
+      }
+    }
+  };
+}
+</script>
+{% endblock %}

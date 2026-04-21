@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Experiment Tracker{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-8">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Dashboard</h1>
+    <p class="text-slate-500 text-sm mt-1">All client experiments</p>
+  </div>
+  <a href="/experiments/new"
+     class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+    + New Experiment
+  </a>
+</div>
+
+{% if not experiments %}
+<div class="text-center py-24 text-slate-400">
+  <div class="text-5xl mb-4">🧪</div>
+  <p class="text-lg font-medium">No experiments yet</p>
+  <p class="text-sm mt-1">Create your first experiment to get started.</p>
+  <a href="/experiments/new"
+     class="mt-6 inline-block bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors">
+    Create Experiment
+  </a>
+</div>
+{% else %}
+<div class="grid gap-4">
+  {% for exp in experiments %}
+  <a href="/experiments/{{ exp.id }}"
+     class="block bg-white rounded-xl border border-slate-200 hover:border-indigo-300 hover:shadow-md transition-all p-5">
+    <div class="flex items-start justify-between">
+      <div>
+        <span class="text-xs font-semibold text-indigo-600 uppercase tracking-wide">{{ exp.client }}</span>
+        <h2 class="text-lg font-semibold text-slate-900 mt-0.5">{{ exp.name }}</h2>
+        {% if exp.description %}
+        <p class="text-sm text-slate-500 mt-1 line-clamp-2">{{ exp.description }}</p>
+        {% endif %}
+      </div>
+      <div class="flex gap-4 text-right text-sm ml-8 shrink-0">
+        <div>
+          <div class="font-semibold text-slate-800">{{ exp.input_count }}</div>
+          <div class="text-slate-400 text-xs">Input files</div>
+        </div>
+        <div>
+          <div class="font-semibold text-slate-800">{{ exp.spend_count }}</div>
+          <div class="text-slate-400 text-xs">Spend files</div>
+        </div>
+        <div>
+          <div class="text-slate-400 text-xs">{{ exp.created_at[:10] }}</div>
+        </div>
+      </div>
+    </div>
+    {% if exp.design_values %}
+    <div class="flex flex-wrap gap-2 mt-3">
+      {% for k, v in exp.design_values.items() %}
+      <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded">{{ k }}: {{ v }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

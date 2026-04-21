@@ -1,0 +1,197 @@
+<div class="space-y-5 pb-4">
+
+  <div class="text-sm text-slate-500">
+    Comparing <span class="font-medium text-slate-700">{{ result.old_label }}</span>
+    vs <span class="font-medium text-slate-700">{{ result.new_label }}</span>
+  </div>
+
+  <!-- Schema diff -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h3 class="text-sm font-semibold text-slate-700 mb-4">Schema Changes</h3>
+
+    {% if result.schema.identical %}
+    <div class="flex items-center gap-2 text-green-700 bg-green-50 rounded-lg px-4 py-3 text-sm">
+      ✓ Schemas are identical — no column changes detected.
+    </div>
+    {% else %}
+    <div class="grid grid-cols-3 gap-4 mb-4">
+      <div class="text-center p-3 rounded-lg {% if result.schema.added %}bg-green-50 border border-green-200{% else %}bg-slate-50 border border-slate-200{% endif %}">
+        <div class="text-xl font-bold {% if result.schema.added %}text-green-600{% else %}text-slate-400{% endif %}">{{ result.schema.added | length }}</div>
+        <div class="text-xs text-slate-500 mt-0.5">Added columns</div>
+      </div>
+      <div class="text-center p-3 rounded-lg {% if result.schema.removed %}bg-red-50 border border-red-200{% else %}bg-slate-50 border border-slate-200{% endif %}">
+        <div class="text-xl font-bold {% if result.schema.removed %}text-red-600{% else %}text-slate-400{% endif %}">{{ result.schema.removed | length }}</div>
+        <div class="text-xs text-slate-500 mt-0.5">Removed columns</div>
+      </div>
+      <div class="text-center p-3 rounded-lg {% if result.schema.type_changes %}bg-amber-50 border border-amber-200{% else %}bg-slate-50 border border-slate-200{% endif %}">
+        <div class="text-xl font-bold {% if result.schema.type_changes %}text-amber-600{% else %}text-slate-400{% endif %}">{{ result.schema.type_changes | length }}</div>
+        <div class="text-xs text-slate-500 mt-0.5">Type changes</div>
+      </div>
+    </div>
+
+    {% if result.schema.added %}
+    <div class="mb-3 p-3 bg-green-50 border border-green-200 rounded-lg text-sm">
+      <span class="font-medium text-green-700">New columns in latest:</span>
+      {% for col in result.schema.added %}
+      <span class="inline-block ml-2 bg-green-100 text-green-800 px-2 py-0.5 rounded font-mono text-xs">{{ col }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if result.schema.removed %}
+    <div class="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm">
+      <span class="font-medium text-red-700">Columns missing from latest:</span>
+      {% for col in result.schema.removed %}
+      <span class="inline-block ml-2 bg-red-100 text-red-800 px-2 py-0.5 rounded font-mono text-xs">{{ col }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if result.schema.type_changes %}
+    <div class="mb-3">
+      <p class="text-xs font-medium text-slate-500 mb-2">Type changes:</p>
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50">
+          <tr>
+            <th class="text-left font-medium text-slate-500 px-3 py-2">Column</th>
+            <th class="text-left font-medium text-slate-500 px-3 py-2">Baseline type</th>
+            <th class="text-left font-medium text-slate-500 px-3 py-2">New type</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for tc in result.schema.type_changes %}
+          <tr>
+            <td class="px-3 py-2 font-mono text-xs text-slate-700">{{ tc.column }}</td>
+            <td class="px-3 py-2 font-mono text-xs text-slate-500">{{ tc.old_type }}</td>
+            <td class="px-3 py-2 font-mono text-xs text-amber-600">{{ tc.new_type }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if result.schema.rename_hints %}
+    <div class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm">
+      <p class="font-medium text-blue-700 mb-2">Possible renames detected (fuzzy match):</p>
+      {% for hint in result.schema.rename_hints %}
+      <div class="text-blue-600 text-xs font-mono">
+        <span class="line-through text-slate-400">{{ hint.from }}</span> → {{ hint.to }}
+        <span class="text-blue-400 ml-1">({{ (hint.similarity * 100) | int }}% match)</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <!-- Date coverage -->
+  {% if result.date_coverage %}
+  {% if result.date_coverage.error is defined %}
+  <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">
+    Date parsing error: {{ result.date_coverage.error }}
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h3 class="text-sm font-semibold text-slate-700 mb-4">Date Coverage</h3>
+    <div class="grid grid-cols-4 gap-4 mb-4">
+      <div class="text-center p-3 bg-slate-50 rounded-lg border border-slate-200">
+        <div class="text-xl font-bold text-slate-700">{{ result.date_coverage.old_total }}</div>
+        <div class="text-xs text-slate-500 mt-0.5">Baseline dates</div>
+      </div>
+      <div class="text-center p-3 bg-slate-50 rounded-lg border border-slate-200">
+        <div class="text-xl font-bold text-slate-700">{{ result.date_coverage.new_total }}</div>
+        <div class="text-xs text-slate-500 mt-0.5">New file dates</div>
+      </div>
+      <div class="text-center p-3 bg-indigo-50 rounded-lg border border-indigo-200">
+        <div class="text-xl font-bold text-indigo-600">{{ result.date_coverage.overlap_count }}</div>
+        <div class="text-xs text-slate-500 mt-0.5">Overlapping dates</div>
+      </div>
+      <div class="text-center p-3 {% if result.date_coverage.only_old %}bg-red-50 border border-red-200{% else %}bg-slate-50 border border-slate-200{% endif %} rounded-lg">
+        <div class="text-xl font-bold {% if result.date_coverage.only_old %}text-red-600{% else %}text-slate-400{% endif %}">{{ result.date_coverage.only_old | length }}</div>
+        <div class="text-xs text-slate-500 mt-0.5">Dropped dates</div>
+      </div>
+    </div>
+    {% if result.date_coverage.only_old %}
+    <div class="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm">
+      <span class="font-medium text-red-700">Dates in baseline but missing from new file:</span>
+      <span class="text-red-600 font-mono text-xs ml-2">{{ result.date_coverage.only_old[:10] | join(', ') }}{% if result.date_coverage.only_old | length > 10 %} …{% endif %}</span>
+    </div>
+    {% endif %}
+    {% if result.date_coverage.only_new %}
+    <div class="p-3 bg-green-50 border border-green-200 rounded-lg text-sm">
+      <span class="font-medium text-green-700">New dates not in baseline:</span>
+      <span class="text-green-600 font-mono text-xs ml-2">{{ result.date_coverage.only_new[:10] | join(', ') }}{% if result.date_coverage.only_new | length > 10 %} …{% endif %}</span>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+
+  <!-- Value changes -->
+  {% if result.value_changes %}
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h3 class="text-sm font-semibold text-slate-700 mb-4">Value Changes on Overlapping Dates</h3>
+
+    {% if result.value_changes.all_identical %}
+    <div class="flex items-center gap-2 text-green-700 bg-green-50 rounded-lg px-4 py-3 text-sm">
+      ✓ All values on overlapping dates are identical.
+    </div>
+    {% else %}
+    <div class="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700">
+      ⚠ {{ result.value_changes.changed_cols | length }} column(s) have changed values on overlapping dates.
+    </div>
+
+    <table class="w-full text-sm mb-5">
+      <thead class="bg-slate-50">
+        <tr>
+          {% for h in ['Column', 'Dates Changed', 'Mean Δ', 'Max |Δ|', 'Max % Change'] %}
+          <th class="text-left font-medium text-slate-500 px-3 py-2">{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for row in result.value_changes.changed_cols %}
+        <tr>
+          <td class="px-3 py-2 font-medium text-slate-800">{{ row.column }}</td>
+          <td class="px-3 py-2 text-slate-600">{{ row.dates_changed }}</td>
+          <td class="px-3 py-2 {% if row.mean_delta > 0 %}text-green-600{% elif row.mean_delta < 0 %}text-red-600{% else %}text-slate-600{% endif %}">
+            {% if row.mean_delta > 0 %}+{% endif %}{{ row.mean_delta }}
+          </td>
+          <td class="px-3 py-2 text-slate-600">{{ row.max_abs_delta }}</td>
+          <td class="px-3 py-2 font-medium {% if row.max_pct_change > 10 %}text-red-600{% elif row.max_pct_change > 5 %}text-amber-600{% else %}text-slate-600{% endif %}">
+            {{ row.max_pct_change }}%
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <!-- Per-column charts -->
+    {% for row in result.value_changes.changed_cols %}
+    {% if row.column in result.value_changes.charts %}
+    <div class="mb-4">
+      <div data-plotly
+           data-plotly-data='{{ result.value_changes.charts[row.column].data | tojson }}'
+           data-plotly-layout='{{ result.value_changes.charts[row.column].layout | tojson }}'
+           style="height: 260px;"></div>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+  </div>
+  {% endif %}
+
+</div>
+
+<script>
+(function() {
+  document.querySelectorAll('[data-plotly]').forEach(function(el) {
+    if (el._plotly_rendered) return;
+    el._plotly_rendered = true;
+    var data = JSON.parse(el.dataset.plotlyData || '[]');
+    var layout = JSON.parse(el.dataset.plotlyLayout || '{}');
+    Plotly.newPlot(el, data, layout, {responsive: true, displayModeBar: false});
+  });
+})();
+</script>
